@@ -10,6 +10,7 @@ public class GameManager : MonoBehaviour
 	public int width,height;
 	public Color RRoad,DRoad,LRoad,URoad,nRoad;
 	public Color Resident,Industry;
+	public Color preRoadColor;
 	public Renderer mapRenderer;
 	public Navigation Navigation;
 	
@@ -31,7 +32,7 @@ public class GameManager : MonoBehaviour
 			}
 		}//init map info
 	}
-	Vector2 before;
+	Vector2 before = new(-1, -1);
 	float time = 0;
 	public float timeScale = 2f;
     public void Update() {
@@ -107,82 +108,104 @@ public class GameManager : MonoBehaviour
 		return count;
 	}
 	
-	//<summary>导航</summary>
+	///<summary>导航</summary>
 	public List<visPoint> Navigate(Vector2 start,Vector2 end) {
 		Navigation.UpdatePoints(Rmap);
 		return Navigation.SearchPath(start,end);
 	}
-	
-	//<summary>绘制地图</summary>
-	public void DrawMap() {
 
-		Texture2D texture = new Texture2D(width,height);
-		Color[] colorMap = new Color[height*width];
-		for(int i=0;i<width;i++)
+	///<summary>绘制地图</summary>
+	public void DrawMap()
+	{
+
+		Texture2D texture = new Texture2D(width, height);
+		Color[] colorMap = new Color[height * width];
+		for (int i = 0; i < width; i++)
 		{
-			for(int j=0;j<height;j++)
+			for (int j = 0; j < height; j++)
 			{
-				colorMap[i*width+j] = view ? Amount(i,j) : NormalView(i,j);
+				colorMap[i * width + j] = view ? Amount(i, j) : NormalView(i, j);
 			}
 		}
+		if (preRoad.Count > 0)
+			for (int i = 0; i < preRoad.Count; i++)
+				colorMap[(int)(preRoad[i].x * width + preRoad[i].y)] = preRoadColor; ;
 		texture.filterMode = FilterMode.Point;
 		texture.wrapMode = TextureWrapMode.Clamp;
 		texture.SetPixels(colorMap);
 		texture.Apply();
-		
+
 		mapRenderer.sharedMaterial.mainTexture = texture;
-		
-		mapRenderer.transform.localScale = new Vector3(width/10,1,height/10);
-		mapRenderer.transform.position = new Vector3(width/2,0,height/2);
-		
-		Camera.cullingMask = view ? 1<<0 | 1<<1 | 1<<2 | 1<<4 | 1<<5
-								  : 1<<0 | 1<<1 | 1<<2 | 1<<4 | 1<<5 | 1<<6;
+
+		mapRenderer.transform.localScale = new Vector3(width / 10, 1, height / 10);
+		mapRenderer.transform.position = new Vector3(width / 2, 0, height / 2);
+
+		Camera.cullingMask = view ? 1 << 0 | 1 << 1 | 1 << 2 | 1 << 4 | 1 << 5
+								  : 1 << 0 | 1 << 1 | 1 << 2 | 1 << 4 | 1 << 5 | 1 << 6;
 	}
-	
-	//<summary>铺路</summary>
+
+	List<Vector2> preRoad = new();
+
+	///<summary>铺路</summary>
 	public void BuildRoad() {
-		if(Input.GetMouseButtonDown(0))
-			before=new Vector2();
-		if(Input.GetMouseButton(0))
+		if (Input.GetMouseButtonDown(0))
 		{
-			Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+				//道路开始规划
+				Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+				RaycastHit hit;
+				if (Physics.Raycast(ray, out hit))
+				{
+					if (hit.collider.gameObject.tag == "map")
+					{
+						//Instantiate(Building,new Vector3(Mathf.Floor(hit.point.x),0,Mathf.Floor(hit.point.z)),Quaternion.identity);
+						before = new(Mathf.Floor(hit.point.z), Mathf.Floor(hit.point.x));
+					}
+				}
+        }
+		if(Input.GetMouseButton(0) && before != new Vector2(-1, -1))
+		{
+			//预览
+			preRoad.Clear();
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
 			RaycastHit hit;
-			if(Physics.Raycast(ray,out hit))
+			if (Physics.Raycast(ray, out hit))
 			{
-				if(hit.collider.gameObject.tag=="map")
+				if (hit.collider.gameObject.tag == "map")
 				{
 					//Instantiate(Building,new Vector3(Mathf.Floor(hit.point.x),0,Mathf.Floor(hit.point.z)),Quaternion.identity);
-					Vector2 p =new Vector2(Mathf.Floor(hit.point.z),Mathf.Floor(hit.point.x));
-					if(!Rmap.ContainsKey(p))
-					{
-						RoadTile m_rtile = new RoadTile();
-						Rmap.Add(p,m_rtile);
-					}
+					Vector2 p = new(Mathf.Floor(hit.point.z), Mathf.Floor(hit.point.x));
 					Vector2 d = p - before;
-					if(d==Vector2.left)
+					if (Mathf.Abs(d.x) >= Mathf.Abs(d.y))
 					{
-						Rmap[before].LC = true;
-						Rmap[p].RC = true;
-					}
-					if(d==Vector2.right)
+						if (d.x >= 0)
+							for (float x = before.x; x <= p.x; x++)
+								preRoad.Add(new(x, before.y));
+						else
+							for (float x = before.x; x >= p.x; x--)
+								preRoad.Add(new(x, before.y));
+
+                    }
+					else
 					{
-						Rmap[before].RC = true;
-						Rmap[p].LC = true;
+						if (d.y >= 0)
+							for (float y = before.y; y <= p.y; y++)
+								preRoad.Add(new(before.x, y));
+						else
+							for (float y = before.y; y >= p.y; y--)
+								preRoad.Add(new(before.x, y));
 					}
-					if(d==Vector2.down)
-					{
-						Rmap[before].DC = true;
-						Rmap[p].UC = true;
-					}
-					if(d==Vector2.up)
-					{
-						Rmap[before].UC = true;
-						Rmap[p].DC = true;
-					}
-					before = p;
 				}
 			}
 		}
+		if (Input.GetMouseButtonUp(0) && before != new Vector2(-1, -1))
+		{
+                //道路规划结束，开始建筑
+                before = new Vector2(-1, -1);
+                foreach (Vector2 position in preRoad)
+                    if (!Rmap.ContainsKey(position))
+                        Rmap.Add(position, new RoadTile());
+                preRoad.Clear();
+        }
 	}
 	
 	public void DistributeRandomWork(int order) {
@@ -378,7 +401,8 @@ public class GameManager : MonoBehaviour
 			}
 		}*/
 		int count = Statistics(new Vector2(i,j));
-		return Color.Lerp(Color.white,Color.green,(float)count/(float)(GetMaxPeople()));
+		int maxcount = GetMaxPeople();
+		return maxcount > 0 ? Color.Lerp(Color.white, Color.green, (float)count / (float)maxcount) : Color.white;
 	}
 	
 	//0--道路 n--第n-1个区域

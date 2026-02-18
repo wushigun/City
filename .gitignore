@@ -4,8 +4,12 @@
 [Pp]ackages/
 [Bb]uild/
 [Bb]uilds/
+[Oo]bj/
 
 .vs/
+City.sln
+.vsconfig
+Assembly-CSharp.csproj
 
 # Compiled Lua sources
 luac.out
