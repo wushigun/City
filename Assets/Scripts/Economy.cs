@@ -28,4 +28,20 @@ public class Economy : MonoBehaviour
 				Build(Res[Random.Range(0,Res.Count)]);
 		}
 	}
+
+	
+
+}
+[System.Serializable]
+public class Shop
+{
+	public Vector2 position;
+	public List<Item> shoppingItem;
+	public List<int> storage;
+	public int lastDemand, nowDemand, nowProduct;
+	public List<int> prices;
+	public int GetItemPrice(Item item)
+	{
+		return prices[shoppingItem.IndexOf(item)];
+	}
 }

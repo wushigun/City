@@ -1,20 +1,24 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class GameManager : MonoBehaviour
 {
+	public static GameManager gameManager;
+
 	public GameObject Building;
 	public Dictionary<Vector2,Tile> map = new Dictionary<Vector2,Tile>();
 	public Dictionary<Vector2,RoadTile> Rmap = new Dictionary<Vector2,RoadTile>();
+	public Dictionary<Vector2, Shop> shops = new();
 	public int width,height;
 	public Color RRoad,DRoad,LRoad,URoad,nRoad;
-	public Color Resident,Industry;
+	public Color Resident, Industry, Service;
 	public Color preRoadColor;
 	public Renderer mapRenderer;
 	public Navigation Navigation;
 	
-	public List<Citizen> Citizens = new List<Citizen>();
+	public Dictionary<Family,Citizen> Families = new();
 
 	public Dictionary<Citizen, Vector2> Citmap;
 	public Economy Economy;
@@ -23,6 +27,7 @@ public class GameManager : MonoBehaviour
 	int mode=0;
 	
 	void Start() {
+		gameManager = this;
 		for(int i=0;i<width;i++)
 		{
 			for(int j=0;j<height;j++)
@@ -59,20 +64,20 @@ public class GameManager : MonoBehaviour
 	}
 	
 	public void ChangeCitizenState() {
-		for(int i = 0;i<Citizens.Count;i++)
+		for(int i = 0;i<Families.Values.ToList().Count;i++)
 		{
-			switch(Citizens[i].purpose)
+			switch(Families.Values.ToList()[i].purpose)
 			{
 				case purpose.Work:
-					if(Citizens[i].workPlace!=new Vector2(-1,-1))
+					if(Families.Values.ToList()[i].workPlace!=new Vector2(-1,-1))
 					{
 						List<visPoint> path = Navigate(
-						Citizens[i].pos,Citizens[i].workPlace);
+						Families.Values.ToList()[i].pos,Families.Values.ToList()[i].workPlace);
 						if(path!=null && path.Count>=2){
-							Citizens[i].pos = path[path.Count-2].pos;
+							Families.Values.ToList()[i].pos = path[path.Count-2].pos;
 						}
 						else
-							Citizens[i].purpose=purpose.Rest;
+							Families.Values.ToList()[i].purpose=purpose.Rest;
 					}
 					else
 					{
@@ -80,14 +85,14 @@ public class GameManager : MonoBehaviour
 					}
 					break;
 				case purpose.Rest:
-					if(Citizens[i].homePlace!=new Vector2(-1,-1))
+					if(Families.Values.ToList()[i].homePlace!=new Vector2(-1,-1))
 					{
 						List<visPoint> path = Navigate(
-						Citizens[i].pos,Citizens[i].homePlace);
+						Families.Values.ToList()[i].pos,Families.Values.ToList()[i].homePlace);
 						if(path!=null && path.Count>=2)
-							Citizens[i].pos = path[path.Count-2].pos;
+							Families.Values.ToList()[i].pos = path[path.Count-2].pos;
 						else
-							Citizens[i].purpose=purpose.Work;
+							Families.Values.ToList()[i].purpose=purpose.Work;
 					}
 					else
 					{
@@ -212,20 +217,20 @@ public class GameManager : MonoBehaviour
 		List<Vector2> Ind = FindZoneType(ZoneType.LowInd);
 		if(Ind.Count<=0)
 		{
-			Citizens[order].workPlace = new Vector2(-1,-1);
+			Families.Values.ToList()[order].workPlace = new Vector2(-1,-1);
 			return;
 		}
-		Citizens[order].workPlace = GetCloseToRoad(Ind[Random.Range(0,Ind.Count)]);
+		Families.Values.ToList()[order].workPlace = GetCloseToRoad(Ind[Random.Range(0,Ind.Count)]);
 	}
 	
 	public void DistributeRandomHome(int order) {
 		List<Vector2> Res = FindZoneType(ZoneType.LowRes);
 		if(Res.Count<=0)
 		{
-			Citizens[order].homePlace = new Vector2(-1,-1);
+			Families.Values.ToList()[order].homePlace = new Vector2(-1,-1);
 			return;
 		}
-		Citizens[order].homePlace = GetCloseToRoad(Res[Random.Range(0,Res.Count)]);
+		Families.Values.ToList()[order].homePlace = GetCloseToRoad(Res[Random.Range(0,Res.Count)]);
 	}
 	
 	public List<Vector2> FindZoneType(ZoneType zt) {
@@ -296,10 +301,10 @@ public class GameManager : MonoBehaviour
 					{
 						map[p].zoneType = (ZoneType)order;
 						AddCitizen(p);
-						/*if((ZoneType)order==ZoneType.LowRes)
+						if((ZoneType)order==ZoneType.LowRes)
 						{
-							
-						}*/
+							shops.Add(p, new Shop() { position = p });
+						}
 					}
 				}
 			}
@@ -307,12 +312,13 @@ public class GameManager : MonoBehaviour
 	}
 	
 	public void AddCitizen(Vector2 p){
-		Citizen c = new Citizen();
+		Family f = new();
+		Citizen c = new();
 		c.pos = GetCloseToRoad(p);
 		c.purpose = purpose.Work;
 		c.homePlace = GetCloseToRoad(p);
-		Citizens.Add(c);
-		DistributeRandomWork(Citizens.Count-1);
+		Families.Add(f,c);
+		DistributeRandomWork(Families.Values.ToList().Count-1);
 	}
 	
 	//<summary>取消规划</summary>
@@ -335,7 +341,7 @@ public class GameManager : MonoBehaviour
 	
 	public int Statistics(Vector2 pos) {
 		int count = 0;
-		foreach(Citizen Cit in Citizens)
+		foreach(Citizen Cit in Families.Values.ToList())
 		{
 			if(Cit.pos == pos)
 				count++;
@@ -369,7 +375,9 @@ public class GameManager : MonoBehaviour
 				return Resident;
 			if(map[p].zoneType==ZoneType.LowInd)
 				return Industry;
-			if(Rmap.ContainsKey(p))
+            if (map[p].zoneType == ZoneType.LowServ)
+                return Service;
+            if (Rmap.ContainsKey(p))
 			{
 				Color c = Color.black;
 				if(Rmap[p].DC)

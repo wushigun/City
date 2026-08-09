@@ -30,7 +30,7 @@ public enum ZoneType : byte
     LowRes,//Resident//1
     MidRes,          //2
     HiRes,           //3
-    LowServ,
+    LowServ,         //4
     MidServ,
     LowOffice,
     MidOffice,

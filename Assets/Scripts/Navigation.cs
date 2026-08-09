@@ -5,7 +5,15 @@ using UnityEngine;
 
 public class Navigation : MonoBehaviour
 {
-	//地图信息
+    //用于引用
+    public static Navigation navigation;
+
+    public void Start()
+    {
+        navigation = this;
+    }
+
+    //地图信息
     public Dictionary<Vector2,visPoint> points = new();
 	
 	//更新地图信息
@@ -30,7 +38,13 @@ public class Navigation : MonoBehaviour
 			points.Add(pos,vp);
 		}
 	}
-	
+
+    //获取路径长度
+    public int GetPathLength(Vector2 start, Vector2 end)
+    {
+        return SearchPath(start, end).Count;
+    }    
+
 	//A*寻路
     public List<visPoint> SearchPath(Vector2 start,Vector2 end)
     {
